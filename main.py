@@ -12,7 +12,7 @@ from googleapiclient.http import MediaFileUpload
 
 # --- Configuration & Secrets ---
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
-POLLINATIONS_API_KEY = os.environ["POLLINATIONS_API_KEYS"]
+POLLINATIONS_API_KEY = os.environ["POLLINATIONS_API_KEY"]
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 SHEET_ID = os.environ["SHEET_ID"]
