@@ -67,7 +67,7 @@ def generate_script_and_scenes(topic):
     }}
     """
     response = gemini_client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=prompt,
         config={"response_mime_type": "application/json"},
     )
