@@ -51,7 +51,10 @@ def get_next_pending_topic():
 
 
 def generate_script_and_scenes(topic):
-    """Uses Gemini to generate a 4-scene vertical short script in JSON."""
+    """Uses Gemini to generate a 4-scene vertical short script in JSON, retrying on 503/429 spikes."""
+    import time
+    from google.genai import errors as genai_errors
+
     prompt = f"""
     Create a 35 to 45 second YouTube Shorts / Reels script about: "{topic}".
     Split it into exactly 4 sequential scenes.
@@ -66,12 +69,31 @@ def generate_script_and_scenes(topic):
       ]
     }}
     """
-    response = gemini_client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config={"response_mime_type": "application/json"},
-    )
-    return json.loads(response.text)
+    wait_times = [15, 30, 60]
+    max_attempts = len(wait_times) + 1
+
+    for attempt in range(1, max_attempts + 1):
+        try:
+            response = gemini_client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt,
+                config={"response_mime_type": "application/json"},
+            )
+            return json.loads(response.text)
+        except Exception as e:
+            is_transient = (
+                isinstance(e, genai_errors.ServerError)
+                or (isinstance(e, genai_errors.ClientError) and getattr(e, "code", None) == 429)
+            )
+            if is_transient and attempt < max_attempts:
+                wait = wait_times[attempt - 1]
+                print(
+                    f"Gemini attempt {attempt}/{max_attempts} failed ({e}). "
+                    f"Retrying in {wait}s..."
+                )
+                time.sleep(wait)
+            else:
+                raise
 
 
 def generate_image(prompt, output_path):
