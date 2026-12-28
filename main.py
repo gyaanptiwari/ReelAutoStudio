@@ -77,7 +77,7 @@ def generate_script_and_scenes(topic):
 def generate_image(prompt, output_path):
     """Generates a 1080x1920 vertical image via Pollinations AI."""
     encoded_prompt = urllib.parse.quote(prompt)
-    url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1080&height=1920&nologo=true"
+    url = f"https://gen.pollinations.ai/image/{encoded_prompt}?width=1080&height=1920&model=flux&nologo=true"
     headers = {"Authorization": f"Bearer {POLLINATIONS_API_KEY}"}
     resp = requests.get(url, headers=headers, timeout=120)
     resp.raise_for_status()
