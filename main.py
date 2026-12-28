@@ -338,8 +338,8 @@ async def main():
     print("Merging clips and burning subtitles...")
     merge_and_burn_subtitles(clip_paths, srt_paths, final_video)
 
-    print("Uploading to Google Drive...")
-    drive_link = upload_to_drive(final_video, f"{safe_title}.mp4")
+    print("Merging clips and burning subtitles...")
+    merge_and_burn_subtitles(clip_paths, srt_paths, final_video)
 
     print("Sending video to Telegram...")
     send_telegram_video(final_video, f"{safe_title}.mp4", title, topic)
