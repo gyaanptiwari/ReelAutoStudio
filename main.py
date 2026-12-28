@@ -86,20 +86,42 @@ def generate_image(prompt, output_path):
 
 
 async def generate_voiceover_and_subs(text, audio_path, srt_path, voice="en-US-AndrewNeural"):
-    """Generates narration MP3 and synchronized SRT subtitles using edge-tts."""
-    communicate = edge_tts.Communicate(text, voice)
-    submaker = edge_tts.SubMaker()
+    """Generates narration MP3 and SRT subtitles using edge-tts, with retries and a gTTS fallback."""
+    candidate_voices = [voice, "en-US-GuyNeural", "en-US-AriaNeural"]
 
-    with open(audio_path, "wb") as audio_file:
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                audio_file.write(chunk["data"])
-            elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
-                submaker.feed(chunk)
+    for attempt, current_voice in enumerate(candidate_voices, start=1):
+        try:
+            communicate = edge_tts.Communicate(text, current_voice)
+            submaker = edge_tts.SubMaker()
+            audio_chunks = bytearray()
 
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_chunks.extend(chunk["data"])
+                elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
+                    submaker.feed(chunk)
+
+            if not audio_chunks:
+                raise ValueError("edge-tts returned empty audio data.")
+
+            with open(audio_path, "wb") as audio_file:
+                audio_file.write(audio_chunks)
+            with open(srt_path, "w", encoding="utf-8") as srt_file:
+                srt_file.write(submaker.get_srt())
+            return
+
+        except Exception as e:
+            print(f"edge-tts attempt {attempt}/{len(candidate_voices)} failed ({current_voice}): {e}")
+            if attempt < len(candidate_voices):
+                await asyncio.sleep(4 * attempt)
+
+    # Free fallback when edge-tts drops or throttles the GitHub Actions IP
+    from gtts import gTTS
+    print("All edge-tts attempts failed; falling back to gTTS (no captions for this scene).")
+    tts = gTTS(text=text, lang="en")
+    tts.save(audio_path)
     with open(srt_path, "w", encoding="utf-8") as srt_file:
-        srt_file.write(submaker.get_srt())
-
+        srt_file.write("")
 
 def get_audio_duration(audio_path):
     """Returns duration of an audio file in seconds using ffprobe."""
