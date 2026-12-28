@@ -94,7 +94,7 @@ async def generate_voiceover_and_subs(text, audio_path, srt_path, voice="en-US-A
         async for chunk in communicate.stream():
             if chunk["type"] == "audio":
                 audio_file.write(chunk["data"])
-            elif chunk["type"] == "WordBoundary":
+            elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
                 submaker.feed(chunk)
 
     with open(srt_path, "w", encoding="utf-8") as srt_file:
@@ -180,16 +180,21 @@ def merge_and_burn_subtitles(clip_paths, srt_paths, final_output):
                         counter += 1
             offset += get_audio_duration(clip_path)
 
-    # Burn subtitles into final video
-    srt_escaped = combined_srt.replace("\\", "/").replace(":", "\\:")
-    style = "FontName=Arial,FontSize=14,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=60"
-    subprocess.run([
-        "ffmpeg", "-y",
-        "-i", merged_video,
-        "-vf", f"subtitles='{srt_escaped}':force_style='{style}'",
-        "-c:a", "copy",
-        final_output
-    ], check=True)
+    # Burn subtitles into final video only if cues exist
+    if counter > 1:
+        srt_escaped = combined_srt.replace("\\", "/").replace(":", "\\:")
+        style = "FontName=Arial,FontSize=14,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=60"
+        subprocess.run([
+            "ffmpeg", "-y",
+            "-i", merged_video,
+            "-vf", f"subtitles='{srt_escaped}':force_style='{style}'",
+            "-c:a", "copy",
+            final_output
+        ], check=True)
+    else:
+        import shutil
+        print("Warning: No subtitle cues generated; skipping caption burn-in.")
+        shutil.copyfile(merged_video, final_output)
 
 
 def upload_to_drive(file_path, file_name):
