@@ -281,7 +281,26 @@ def send_telegram_alert(title, topic, drive_link):
         "parse_mode": "Markdown"
     }, timeout=30).raise_for_status()
 
-
+def send_telegram_video(video_path, file_name, title, topic):
+    """Sends the rendered MP4 directly to Telegram for review and approval."""
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendVideo"
+    caption = (
+        f"New Video Ready for Approval\n\n"
+        f"Topic: {topic}\n"
+        f"Title: {title}"
+    )
+    with open(video_path, "rb") as video_file:
+        resp = requests.post(
+            url,
+            data={
+                "chat_id": TELEGRAM_CHAT_ID,
+                "caption": caption,
+                "supports_streaming": True,
+            },
+            files={"video": (file_name, video_file, "video/mp4")},
+            timeout=180,
+        )
+    resp.raise_for_status()
 async def main():
     job = get_next_pending_topic()
     if not job:
@@ -322,13 +341,12 @@ async def main():
     print("Uploading to Google Drive...")
     drive_link = upload_to_drive(final_video, f"{safe_title}.mp4")
 
+    print("Sending video to Telegram...")
+    send_telegram_video(final_video, f"{safe_title}.mp4", title, topic)
+
     print("Updating Google Sheet...")
-    update_sheet_status(row_index, "Awaiting Approval", drive_link)
-
-    print("Sending Telegram notification...")
-    send_telegram_alert(title, topic, drive_link)
+    update_sheet_status(row_index, "Awaiting Approval", f"Sent to Telegram ({safe_title}.mp4)")
     print("Pipeline completed successfully.")
-
 
 if __name__ == "__main__":
     asyncio.run(main())
